@@ -35,13 +35,26 @@ export class ApiError extends Error {
   }
 }
 
+function messageFromEnvelope(data, status) {
+  if (!data || typeof data !== 'object') return `Request failed (${status}).`;
+  const errors = data.errors;
+  if (errors && typeof errors === 'object') {
+    const first = Object.values(errors).flat().find((m) => m);
+    if (first) return String(first);
+  }
+  return data.message || 'Something went wrong.';
+}
+
 export function toApiError(err) {
   if (err instanceof ApiError) return err;
   if (axios.isAxiosError(err)) {
     if (!err.response) return new ApiError('Cannot reach the server. Check your connection.', { network: true });
     const data = err.response.data;
-    if (data && typeof data === 'object' && 'message' in data) {
-      return new ApiError(data.message || 'Something went wrong.', { status: err.response.status, errors: data.errors });
+    if (data && typeof data === 'object') {
+      return new ApiError(messageFromEnvelope(data, err.response.status), {
+        status: err.response.status,
+        errors: data.errors,
+      });
     }
     return new ApiError(`Request failed (${err.response.status}).`, { status: err.response.status });
   }
@@ -52,7 +65,8 @@ export function toApiError(err) {
 export const http = axios.create({
   baseURL: API_BASE_URL,
   timeout: 30000,
-  headers: { 'Content-Type': 'application/json', 'X-Device-Info': `QuickLeads Web · ${navigator.userAgent.slice(0, 160)}` },
+  // ASCII only. A non-ASCII character here makes Kestrel reject the request with an empty 400.
+  headers: { 'Content-Type': 'application/json', 'X-Device-Info': 'QuickLeads Web' },
   paramsSerializer: { indexes: null }, // formIds=a&formIds=b (ASP.NET list binding)
 });
 
@@ -67,7 +81,8 @@ async function refreshTokens() {
   const refresh = tokens.refresh;
   if (!refresh) return false;
   try {
-    const res = await axios.post(`${API_BASE_URL}/api/v1/auth/refresh`, { refreshToken: refresh });
+    const refreshUrl = API_BASE_URL ? `${API_BASE_URL}/api/v1/auth/refresh` : '/api/v1/auth/refresh';
+    const res = await axios.post(refreshUrl, { refreshToken: refresh });
     const d = res.data.data;
     tokens.save(d.accessToken, d.refreshToken);
     return true;
@@ -100,7 +115,7 @@ async function call(promise) {
     const res = await promise;
     const body = res.data;
     if (body && body.success) return { data: body.data, message: body.message || '' };
-    throw new ApiError(body?.message || 'Request failed.', { status: res.status });
+    throw new ApiError(messageFromEnvelope(body, res.status), { status: res.status, errors: body?.errors });
   } catch (e) {
     throw toApiError(e);
   }
@@ -125,8 +140,18 @@ function clean(params) {
 /* ------------------------------------------------------------------ endpoints */
 export const api = {
   // auth
-  requestOtp: (mobile) => post('/api/v1/auth/otp/request', { mobile }),
-  verifyOtp: (mobile, code, deviceId) => post('/api/v1/auth/otp/verify', { mobile, code, deviceId, deviceInfo: 'Web' }),
+  requestOtp: (mobile) => {
+    const m = String(mobile ?? '').trim();
+    if (!m) return Promise.reject(new ApiError('Enter a valid 10-digit mobile number.'));
+    return post('/api/v1/auth/otp/request', { mobile: m }).then((r) => r.data);
+  },
+  verifyOtp: (mobile, code, deviceId) =>
+    post('/api/v1/auth/otp/verify', {
+      mobile: String(mobile ?? '').trim(),
+      code: String(code ?? '').trim(),
+      deviceId,
+      deviceInfo: 'Web',
+    }).then((r) => r.data),
   me: () => get('/api/v1/auth/me'),
   updateMe: (fullName) => put('/api/v1/auth/me', { fullName }),
   logout: (refreshToken) => post('/api/v1/auth/logout', { refreshToken }),
@@ -178,6 +203,7 @@ export const api = {
   leads: (gid, params) => get(`/api/v1/groups/${gid}/leads`, clean(params)),
   leadFilterOptions: (gid) => get(`/api/v1/groups/${gid}/leads/filter-options`),
   lead: (lid) => get(`/api/v1/leads/${lid}`),
+  updateLeadFollowUp: (lid, stage, remarks) => patch(`/api/v1/leads/${lid}/follow-up`, { stage, remarks }),
 
   // exports & logs
   exportLeads: (gid, filter, format) => post(`/api/v1/groups/${gid}/leads/export`, { filter: clean(filter), format }),

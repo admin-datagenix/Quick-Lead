@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Hourglass, Phone, QrCode, Search, UserMinus, UserPlus, Users } from 'lucide-react';
 import { api } from '../../lib/api';
+import { freshOnVisit } from '../../lib/query';
 import { fmt } from '../../lib/format';
 import { useSession } from '../../context/SessionContext';
 import { Avatar, Badge, Button, Drawer, EmptyState, QueryView, Switch, useUi } from '../../components/ui';
@@ -17,8 +18,8 @@ export default function SalesmenPage() {
   const [inviting, setInviting] = useState(false);
   const memberId = params.get('m');
 
-  const list = useQuery({ queryKey: ['salesmen', gid], queryFn: () => api.salesmen(gid) });
-  const invites = useQuery({ queryKey: ['invitations', gid], queryFn: () => api.groupInvitations(gid) });
+  const list = useQuery({ queryKey: ['salesmen', gid], queryFn: () => api.salesmen(gid), ...freshOnVisit });
+  const invites = useQuery({ queryKey: ['invitations', gid], queryFn: () => api.groupInvitations(gid), ...freshOnVisit });
 
   async function cancelInvite(inv) {
     try {

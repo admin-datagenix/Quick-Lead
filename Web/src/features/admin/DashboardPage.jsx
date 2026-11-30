@@ -9,10 +9,12 @@ import {
   RefreshCw, Trophy, UserCheck, Users, Zap,
 } from 'lucide-react';
 import { api } from '../../lib/api';
+import { freshOnVisit } from '../../lib/query';
 import { addDays, fmt, parseDateOnly, sourceLabel, toDateOnly, today } from '../../lib/format';
 import { useSession } from '../../context/SessionContext';
-import { Avatar, Badge, EmptyState, ErrorState, Loader } from '../../components/ui';
+import { Avatar, Badge, Button, EmptyState, ErrorState, Loader, useUi } from '../../components/ui';
 import LeadDetailDrawer from './LeadDetailDrawer';
+import { FormPicker, liveCaptureTarget } from '../salesman/SalesHomePage';
 
 const RANGES = [
   { key: 'today', label: 'Today', days: 1 },
@@ -31,6 +33,9 @@ export default function DashboardPage() {
   const [custom, setCustom] = useState({ from: toDateOnly(addDays(today(), -13)), to: toDateOnly(today()) });
   const [formId, setFormId] = useState('');
   const [leadId, setLeadId] = useState(null);
+  const [picker, setPicker] = useState(false);
+  const nav = useNavigate();
+  const ui = useUi();
 
   const params = useMemo(() => {
     if (range === 'custom') return { from: custom.from, to: custom.to };
@@ -38,12 +43,13 @@ export default function DashboardPage() {
     return { from: toDateOnly(addDays(today(), -(r.days - 1))), to: toDateOnly(today()) };
   }, [range, custom]);
 
-  const forms = useQuery({ queryKey: ['forms', gid], queryFn: () => api.forms(gid) });
+  const forms = useQuery({ queryKey: ['forms', gid], queryFn: () => api.forms(gid), ...freshOnVisit });
   const q = useQuery({
     queryKey: ['analytics', gid, params, formId],
     queryFn: () => api.analytics(gid, { ...params, formId: formId || undefined }),
     refetchInterval: 60_000,
     placeholderData: (prev) => prev,
+    ...freshOnVisit,
   });
 
   const d = q.data;
@@ -75,6 +81,13 @@ export default function DashboardPage() {
             <option value="">All forms</option>
             {(forms.data || []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
+          <Button icon={Plus} onClick={() => {
+            const live = (forms.data || []).filter((f) => f.isLive);
+            if (!live.length) { ui.info('Publish a form that is live today before adding a lead.'); return; }
+            const direct = liveCaptureTarget(forms.data);
+            if (direct) { nav(`/capture/${direct.id}`); return; }
+            setPicker(true);
+          }}>Add lead</Button>
           <button className="icon-btn" onClick={() => q.refetch()} aria-label="Refresh" title="Refresh">
             <RefreshCw size={17} className={q.isFetching ? 'spinning' : ''} style={q.isFetching ? { animation: 'spin 1s linear infinite' } : undefined} />
           </button>
@@ -159,6 +172,17 @@ export default function DashboardPage() {
       )}
 
       {leadId && <LeadDetailDrawer leadId={leadId} onClose={() => setLeadId(null)} />}
+      {picker && (
+        <FormPicker
+          forms={(forms.data || []).filter((f) => f.isLive)}
+          title="Add lead"
+          subtitle="Live forms in this group"
+          empty="No form is live today."
+          cta="Continue"
+          onClose={() => setPicker(false)}
+          onPick={(f) => nav(`/capture/${f.id}`)}
+        />
+      )}
     </>
   );
 }

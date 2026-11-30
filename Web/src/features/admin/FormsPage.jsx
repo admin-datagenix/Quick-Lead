@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, CopyPlus, Eye, FileText, Link2, MoreHorizontal, Pencil, Plus, QrCode, Send, Trash2, UserPlus } from 'lucide-react';
+import { CalendarClock, CopyPlus, Eye, FileText, Link2, MoreHorizontal, Pencil, Plus, QrCode, Send, Star, Trash2, UserPlus } from 'lucide-react';
 import { api } from '../../lib/api';
+import { freshOnVisit } from '../../lib/query';
 import { copyText, fmt, formState } from '../../lib/format';
 import { useSession } from '../../context/SessionContext';
 import { Badge, Button, EmptyState, QueryView, ToolButton, useUi } from '../../components/ui';
@@ -12,7 +13,7 @@ const FILTERS = ['All', 'Live', 'Upcoming', 'Expired', 'Draft'];
 
 export default function FormsPage() {
   const { activeGroupId: gid } = useSession();
-  const q = useQuery({ queryKey: ['forms', gid], queryFn: () => api.forms(gid) });
+  const q = useQuery({ queryKey: ['forms', gid], queryFn: () => api.forms(gid), ...freshOnVisit });
   const [filter, setFilter] = useState('All');
   const [dialog, setDialog] = useState(null);
 
@@ -77,7 +78,7 @@ function FormCard({ form: f, groupId, onDialog }) {
     <article className="card form-card">
       <div className="fc-body">
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <Badge cls={st.cls} dot>{st.label}</Badge>
+          <div className="wrap-row" style={{ gap: 6 }}><Badge cls={st.cls} dot>{st.label}</Badge>{f.isPrimary && <Badge>Primary</Badge>}</div>
           <MoreMenu items={[
             { label: 'Preview fields', icon: Eye, onClick: () => onDialog({ type: 'preview', form: f }) },
             f.status === 'Draft' && { label: 'Publish', icon: Send, onClick: () => run('publish') },
@@ -99,6 +100,10 @@ function FormCard({ form: f, groupId, onDialog }) {
         </div>
       </div>
       <div className="fc-foot">
+        <ToolButton icon={Star} filled={f.isPrimary} tone="warn" label={f.isPrimary ? 'Primary form' : 'Set as primary'} disabled={f.isPrimary} onClick={f.isPrimary ? undefined : async () => {
+          try { const r = await api.setPrimary(f.id); ui.success(r.message || 'Primary form set'); invalidateForms(qc, groupId, f.id); }
+          catch (e) { ui.error(e); }
+        }} />
         <ToolButton icon={Pencil} label="Edit" onClick={() => nav(`/forms/${f.id}/edit`)} />
         <ToolButton icon={Link2} label="Copy link" onClick={async () => { await copyText(f.publicUrl); ui.success('Form link copied'); }} />
         <ToolButton icon={QrCode} label="QR preview" onClick={() => nav(`/forms/${f.id}/qr`)} />

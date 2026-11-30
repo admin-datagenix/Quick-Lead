@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BadgeCheck, LogOut, Repeat } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -11,6 +11,8 @@ export default function ProfilePage() {
   const ui = useUi();
   const [name, setName] = useState(s.user?.fullName || '');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => { s.refresh().catch(() => {}); }, []);
 
   async function save(e) {
     e.preventDefault();
@@ -54,6 +56,7 @@ export default function ProfilePage() {
           </div>
         </section>
       </div>
+      <p className="muted small" style={{ textAlign: 'center', marginTop: 28 }}>Version 1.2.0</p>
     </>
   );
 }

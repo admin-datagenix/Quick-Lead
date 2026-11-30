@@ -15,10 +15,10 @@ export function Button({ variant = 'primary', size, block, loading, icon: Icon, 
   );
 }
 
-export function ToolButton({ icon: Icon, label, tone, onClick, disabled }) {
+export function ToolButton({ icon: Icon, label, tone, onClick, disabled, filled }) {
   return (
     <button type="button" className={`tool-btn ${tone || ''}`} onClick={onClick} disabled={disabled} aria-label={label} title={label}>
-      <Icon size={17} aria-hidden="true" />
+      <Icon size={17} aria-hidden="true" fill={filled ? 'currentColor' : 'none'} />
     </button>
   );
 }

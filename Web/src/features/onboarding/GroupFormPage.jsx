@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { api } from '../../lib/api';
+import { freshOnVisit } from '../../lib/query';
 import { validators } from '../../lib/format';
 import { useSession } from '../../context/SessionContext';
 import { Button, Field, Loader, useUi } from '../../components/ui';
@@ -15,12 +16,14 @@ export default function GroupFormPage({ edit, standalone }) {
   const ui = useUi();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const group = useQuery({ queryKey: ['group', s.activeGroupId], queryFn: () => api.group(s.activeGroupId), enabled: !!edit });
+  const group = useQuery({ queryKey: ['group', s.activeGroupId], queryFn: () => api.group(s.activeGroupId), enabled: !!edit, ...freshOnVisit });
   const [v, setV] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
+  const dirty = useRef(false);
 
   useEffect(() => {
+    if (dirty.current) return;
     if (edit && group.data) {
       const g = group.data;
       setV({
@@ -32,7 +35,7 @@ export default function GroupFormPage({ edit, standalone }) {
     }
   }, [edit, group.data, s.user]);
 
-  const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
+  const set = (k) => (e) => { dirty.current = true; setV({ ...v, [k]: e.target.value }); };
 
   async function submit(e) {
     e.preventDefault();
@@ -95,7 +98,7 @@ export default function GroupFormPage({ edit, standalone }) {
           <div className="card-body stack" style={{ gap: 14 }}>
             <Field label="Contact person" htmlFor="g-cp"><input id="g-cp" className="input" value={v.contactPerson} onChange={set('contactPerson')} /></Field>
             <Field label="Contact mobile" htmlFor="g-cm" error={errors.contactMobile}>
-              <input id="g-cm" className={`input ${errors.contactMobile ? 'invalid' : ''}`} inputMode="numeric" maxLength={10} value={v.contactMobile} onChange={(e) => setV({ ...v, contactMobile: e.target.value.replace(/\D/g, '') })} />
+              <input id="g-cm" className={`input ${errors.contactMobile ? 'invalid' : ''}`} inputMode="numeric" maxLength={10} value={v.contactMobile} onChange={(e) => { dirty.current = true; setV({ ...v, contactMobile: e.target.value.replace(/\D/g, '') }); }} />
             </Field>
             <Field label="Contact email" htmlFor="g-ce" error={errors.contactEmail}><input id="g-ce" type="email" className={`input ${errors.contactEmail ? 'invalid' : ''}`} value={v.contactEmail} onChange={set('contactEmail')} /></Field>
             <Field label="Website" htmlFor="g-web"><input id="g-web" className="input" value={v.website} onChange={set('website')} /></Field>

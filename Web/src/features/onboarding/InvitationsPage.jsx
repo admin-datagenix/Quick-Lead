@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, FileText, MailOpen, User } from 'lucide-react';
 import { api } from '../../lib/api';
+import { freshOnVisit } from '../../lib/query';
 import { fmt } from '../../lib/format';
 import { useSession } from '../../context/SessionContext';
 import { Avatar, Button, EmptyState, Field, Modal, QueryView, useUi } from '../../components/ui';
@@ -12,7 +13,7 @@ export default function InvitationsPage({ standalone }) {
   const nav = useNavigate();
   const ui = useUi();
   const qc = useQueryClient();
-  const inbox = useQuery({ queryKey: ['inbox'], queryFn: api.inbox });
+  const inbox = useQuery({ queryKey: ['inbox'], queryFn: api.inbox, ...freshOnVisit });
   const [accepting, setAccepting] = useState(null);
 
   async function decline(inv) {

@@ -57,6 +57,7 @@ export default function App() {
           <Route path="/forms/:formId/edit" element={<FormBuilderPage />} />
           <Route path="/forms/:formId/qr" element={<QrPrintPage />} />
           <Route path="/leads" element={<LeadsPage />} />
+          <Route path="/capture/:formId" element={<CaptureLeadPage />} />
           <Route path="/logs" element={<LogsPage />} />
           <Route path="/settings" element={<GroupFormPage edit />} />
           <Route path="/groups/new" element={<GroupFormPage />} />

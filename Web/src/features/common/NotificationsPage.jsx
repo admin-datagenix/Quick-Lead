@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CalendarX, ClipboardCheck, ClipboardX, Copy, Mail } from 'lucide-react';
 import { api } from '../../lib/api';
+import { freshOnVisit } from '../../lib/query';
 import { fmt } from '../../lib/format';
 import { useSession } from '../../context/SessionContext';
 import { Button, EmptyState, QueryView } from '../../components/ui';
@@ -17,7 +19,8 @@ export default function NotificationsPage() {
   const s = useSession();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['notifications'], queryFn: () => api.notifications(1) });
+  const q = useQuery({ queryKey: ['notifications'], queryFn: () => api.notifications(1), ...freshOnVisit });
+  useEffect(() => { qc.invalidateQueries({ queryKey: ['unread'] }); }, [qc]);
   const refresh = () => { qc.invalidateQueries({ queryKey: ['notifications'] }); qc.invalidateQueries({ queryKey: ['unread'] }); };
 
   async function open(n) {

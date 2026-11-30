@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Users } from 'lucide-react';
 import { api } from '../../lib/api';
+import { freshOnVisit } from '../../lib/query';
 import { fmt } from '../../lib/format';
 import { useSession } from '../../context/SessionContext';
 import { Avatar, Badge, Button, EmptyState, QueryView } from '../../components/ui';
@@ -10,7 +11,7 @@ import { Avatar, Badge, Button, EmptyState, QueryView } from '../../components/u
 export default function MyLeadsPage() {
   const { activeGroupId: gid } = useSession();
   const [page, setPage] = useState(1);
-  const q = useQuery({ queryKey: ['myLeads', gid, page], queryFn: () => api.myLeads(gid, page), placeholderData: (p) => p });
+  const q = useQuery({ queryKey: ['myLeads', gid, page], queryFn: () => api.myLeads(gid, page), placeholderData: (p) => p, ...freshOnVisit });
 
   return (
     <>

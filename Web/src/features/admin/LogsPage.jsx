@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, FileSpreadsheet, FileText, History, LogIn, LogOut } from 'lucide-react';
 import { api, downloadExport } from '../../lib/api';
+import { freshOnVisit } from '../../lib/query';
 import { fmt } from '../../lib/format';
 import { useSession } from '../../context/SessionContext';
 import { Avatar, Badge, Button, EmptyState, QueryView, useUi } from '../../components/ui';
@@ -41,7 +42,7 @@ function ExportLogs() {
   const { activeGroupId: gid } = useSession();
   const ui = useUi();
   const [page, setPage] = useState(1);
-  const q = useQuery({ queryKey: ['exports', gid, page], queryFn: () => api.exportLogs(gid, page) });
+  const q = useQuery({ queryKey: ['exports', gid, page], queryFn: () => api.exportLogs(gid, page), ...freshOnVisit });
   const [busy, setBusy] = useState(null);
 
   async function dl(e) {
@@ -88,7 +89,7 @@ function SalesmanLogs() {
   const [memberId, setMemberId] = useState('');
   const [page, setPage] = useState(1);
   const salesmen = useQuery({ queryKey: ['salesmen', gid], queryFn: () => api.salesmen(gid) });
-  const q = useQuery({ queryKey: ['salesmanLogs', gid, memberId, page], queryFn: () => api.salesmanLogs(gid, memberId || undefined, page) });
+  const q = useQuery({ queryKey: ['salesmanLogs', gid, memberId, page], queryFn: () => api.salesmanLogs(gid, memberId || undefined, page), ...freshOnVisit });
 
   return (
     <>

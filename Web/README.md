@@ -33,7 +33,7 @@ src/
 └── features/
     ├── auth/        Login + OTP
     ├── onboarding/  Create or join, invitations inbox (accept with name), create / edit group
-    ├── admin/       Dashboard (KPIs), Leads (search, filters, 30 per page, export), Forms (cards, builder with templates,
+    ├── admin/       Dashboard (KPIs), Leads (search, filters, follow-up stage chips + admin status/remarks, export), Forms (cards, builder with templates,
     │                detail + analytics, assign, extend, duplicate), Salesmen (invite, detail drawer, activate, unassign,
     │                remove), Logs (exports with download, salesman login/logout)
     ├── salesman/    Home (today count, Add lead → primary form, My QR), My forms (set primary, preview, copy link, QR),

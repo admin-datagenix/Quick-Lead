@@ -71,7 +71,8 @@ export function FieldInput({ field: f, value, onChange, error, autoFocus }) {
 /* ------------------------------------------------------------------ page */
 export default function CaptureLeadPage() {
   const { formId } = useParams();
-  const { activeGroupId: gid } = useSession();
+  const session = useSession();
+  const { activeGroupId: gid } = session;
   const nav = useNavigate();
   const ui = useUi();
   const qc = useQueryClient();
@@ -106,8 +107,10 @@ export default function CaptureLeadPage() {
       qc.invalidateQueries({ queryKey: ['home', gid] });
       qc.invalidateQueries({ queryKey: ['forms', gid] });
       qc.invalidateQueries({ queryKey: ['myLeads', gid] });
+      qc.invalidateQueries({ queryKey: ['leads', gid] });
+      qc.invalidateQueries({ queryKey: ['analytics', gid] });
       ui.success(r.data.isDuplicate ? 'Lead captured · this mobile number was captured before' : 'Lead captured');
-      nav('/');
+      nav(session.isAdmin ? '/leads' : '/');
     } catch (e) {
       setErrors(Object.fromEntries(Object.entries(e.errors || {}).map(([k, m]) => [k, m[0]])));
       if (Object.keys(e.errors || {}).length) setStep('fill');

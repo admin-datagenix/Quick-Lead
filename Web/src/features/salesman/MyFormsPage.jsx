@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Eye, FileText, Link2, Plus, QrCode, Star } from 'lucide-react';
 import { api } from '../../lib/api';
+import { freshOnVisit } from '../../lib/query';
 import { copyText, fmt, formState } from '../../lib/format';
 import { useSession } from '../../context/SessionContext';
 import { Badge, Button, EmptyState, QueryView, ToolButton, useUi } from '../../components/ui';
@@ -11,7 +12,7 @@ import { PreviewModal } from '../admin/formDialogs';
 export default function MyFormsPage() {
   const s = useSession();
   const gid = s.activeGroupId;
-  const q = useQuery({ queryKey: ['forms', gid], queryFn: () => api.forms(gid) });
+  const q = useQuery({ queryKey: ['forms', gid], queryFn: () => api.forms(gid), ...freshOnVisit });
   const [preview, setPreview] = useState(null);
 
   return (

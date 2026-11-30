@@ -46,13 +46,18 @@ function MobileStep({ mobile, setMobile, onSent }) {
 
   async function submit(e) {
     e.preventDefault();
-    if (!validators.isMobile(mobile)) { setError('Enter a valid 10-digit mobile number.'); return; }
+    const normalized = validators.normalizeMobile(mobile);
+    if (!validators.isMobile(normalized)) {
+      setError('Enter a valid 10-digit Indian mobile (starts with 6, 7, 8, or 9).');
+      return;
+    }
     setBusy(true); setError('');
     try {
-      const r = await api.requestOtp(validators.normalizeMobile(mobile));
-      onSent(r.data);
+      const info = await api.requestOtp(normalized);
+      if (!info?.mobile) { setError('Unexpected response from server. Try again.'); return; }
+      onSent(info);
     } catch (err) {
-      setError(err.message);
+      setError(err.field?.('mobile') || err.message);
     } finally { setBusy(false); }
   }
 
@@ -66,12 +71,13 @@ function MobileStep({ mobile, setMobile, onSent }) {
       <Field label="Mobile number" htmlFor="mobile" error={error}>
         <div className="input-group">
           <span className="addon">+91</span>
-          <input id="mobile" className={`input ${error ? 'invalid' : ''}`} inputMode="numeric" autoComplete="tel-national" autoFocus maxLength={10}
-            placeholder="10-digit mobile number" value={mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))} />
+          <input id="mobile" className={`input ${error ? 'invalid' : ''}`} inputMode="numeric" autoComplete="tel-national" autoFocus maxLength={12}
+            placeholder="10-digit mobile number" value={mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 12))} />
         </div>
       </Field>
-      <Button type="submit" size="lg" block loading={busy}>Get OTP <ArrowRight size={17} /></Button>
+      <Button type="submit" size="lg" block loading={busy} disabled={busy}>Get OTP <ArrowRight size={17} /></Button>
       <p className="row muted small"><Lock size={14} />We send a one-time password to verify your number.</p>
+      <p className="muted small">Use the same 10-digit number as the mobile app (India: starts with 6–9). In dev, OTP is <b>123456</b>.</p>
     </form>
   );
 }
@@ -93,8 +99,8 @@ function OtpStep({ mobile, info, onBack, onResent }) {
     if (code.length !== 6) { setError('Enter the 6-digit OTP.'); return; }
     setBusy(true); setError('');
     try {
-      const r = await api.verifyOtp(mobile, code, deviceId());
-      await s.signedIn(r.data);
+      const auth = await api.verifyOtp(mobile, code, deviceId());
+      await s.signedIn(auth);
     } catch (err) {
       setError(err.message);
       setDigits(['', '', '', '', '', '']);
@@ -121,9 +127,10 @@ function OtpStep({ mobile, info, onBack, onResent }) {
 
   async function resend() {
     try {
-      const r = await api.requestOtp(mobile);
-      onResent(r.data);
-      setLeft(r.data.resendAfterSeconds);
+      if (!mobile) { setError('Mobile number missing. Go back and enter your number.'); return; }
+      const info = await api.requestOtp(mobile);
+      onResent(info);
+      setLeft(info.resendAfterSeconds);
     } catch (err) { setError(err.message); }
   }
 

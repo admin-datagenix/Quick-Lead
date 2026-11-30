@@ -15,6 +15,7 @@ export default function FormDetailPage() {
   const nav = useNavigate();
   const ui = useUi();
   const form = useQuery({ queryKey: ['form', formId], queryFn: () => api.form(formId) });
+  const assigned = useQuery({ queryKey: ['assignments', formId], queryFn: () => api.assignments(formId) });
   const stats = useQuery({ queryKey: ['formAnalytics', formId], queryFn: () => api.formAnalytics(formId), refetchInterval: 60_000 });
   const [dialog, setDialog] = useState(null);
 
@@ -83,10 +84,37 @@ export default function FormDetailPage() {
                       <div className="card-head"><h2>By enquiry</h2></div>
                       <div className="card-body"><Bars items={a.byEnquiry} color="#0F766E" /></div>
                     </section>
+                    {a.byFollowUpStage?.length > 0 && (
+                      <section className="card span-6">
+                        <div className="card-head"><h2>By follow-up status</h2></div>
+                        <div className="card-body"><Bars items={a.byFollowUpStage} color="#2563EB" /></div>
+                      </section>
+                    )}
                   </div>
                 </>
               )}
             </QueryView>
+
+            <section className="card">
+              <div className="card-head">
+                <div><h2>Assigned salesmen</h2><p className="hint">Only these salesmen can see and use this form</p></div>
+                <div className="right"><Button size="sm" icon={UserPlus} onClick={() => setDialog('assign')}>Assign</Button></div>
+              </div>
+              <div className="card-body">
+                {assigned.isLoading ? <Loader /> : !(assigned.data || []).some((a) => a.isAssigned) ? (
+                  <p className="muted">No salesman is assigned yet.</p>
+                ) : (
+                  <div className="stack" style={{ gap: 8 }}>
+                    {(assigned.data || []).filter((a) => a.isAssigned).map((a) => (
+                      <div key={a.memberId} className="row" style={{ justifyContent: 'space-between' }}>
+                        <span><b>{a.displayName}</b><span className="muted small"> · {a.salesmanCode}</span></span>
+                        <span className="muted small">{a.leadsCount} leads{a.isPrimary ? ' · their primary' : ''}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
 
             <section className="card">
               <div className="card-head"><h2>Fields ({f.fields.length})</h2></div>

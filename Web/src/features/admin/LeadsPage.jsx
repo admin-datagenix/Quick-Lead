@@ -1,17 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Filter, Search, UserSearch, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Filter, Plus, Search, UserSearch, X } from 'lucide-react';
 import { api, downloadExport } from '../../lib/api';
+import { freshOnVisit } from '../../lib/query';
 import { PAGE_SIZE } from '../../lib/config';
 import { addDays, fmt, sourceLabel, toDateOnly, today } from '../../lib/format';
+import { followUpBadge, followUpLabel } from '../../lib/followUp';
 import { useSession } from '../../context/SessionContext';
 import { Avatar, Badge, Button, EmptyState, Field, Loader, Modal, useUi } from '../../components/ui';
 import LeadDetailDrawer from './LeadDetailDrawer';
+import { FormPicker, liveCaptureTarget } from '../salesman/SalesHomePage';
 
-const EMPTY = { formIds: [], memberIds: [], enquiries: [], fromDate: '', toDate: '' };
+const EMPTY = { formIds: [], memberIds: [], enquiries: [], followUpStages: [], fromDate: '', toDate: '' };
 
 export default function LeadsPage() {
   const { activeGroupId: gid } = useSession();
+  const nav = useNavigate();
+  const ui = useUi();
+  const [picker, setPicker] = useState(false);
+  const forms = useQuery({ queryKey: ['forms', gid], queryFn: () => api.forms(gid) });
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState(EMPTY);
@@ -27,9 +35,9 @@ export default function LeadsPage() {
 
   const options = useQuery({ queryKey: ['leadOptions', gid], queryFn: () => api.leadFilterOptions(gid) });
   const params = { ...filter, search, page, pageSize: PAGE_SIZE };
-  const q = useQuery({ queryKey: ['leads', gid, params], queryFn: () => api.leads(gid, params), placeholderData: (p) => p, refetchInterval: 60_000 });
+  const q = useQuery({ queryKey: ['leads', gid, params], queryFn: () => api.leads(gid, params), placeholderData: (p) => p, refetchInterval: 60_000, ...freshOnVisit });
 
-  const active = filter.formIds.length + filter.memberIds.length + filter.enquiries.length + (filter.fromDate || filter.toDate ? 1 : 0);
+  const active = filter.formIds.length + filter.memberIds.length + filter.enquiries.length + filter.followUpStages.length + (filter.fromDate || filter.toDate ? 1 : 0);
   const names = useMemo(() => {
     const o = options.data;
     if (!o) return {};
@@ -40,6 +48,7 @@ export default function LeadsPage() {
     ...filter.formIds.map((id) => ({ key: `f${id}`, label: names[id] || 'Form', remove: () => setFilter({ ...filter, formIds: filter.formIds.filter((x) => x !== id) }) })),
     ...filter.memberIds.map((id) => ({ key: `m${id}`, label: names[id] || 'Salesman', remove: () => setFilter({ ...filter, memberIds: filter.memberIds.filter((x) => x !== id) }) })),
     ...filter.enquiries.map((e) => ({ key: `e${e}`, label: e, remove: () => setFilter({ ...filter, enquiries: filter.enquiries.filter((x) => x !== e) }) })),
+    ...filter.followUpStages.map((s) => ({ key: `fu${s}`, label: followUpLabel(s), remove: () => setFilter({ ...filter, followUpStages: filter.followUpStages.filter((x) => x !== s) }) })),
     ...(filter.fromDate || filter.toDate ? [{ key: 'd', label: `${filter.fromDate ? fmt.dateNum(filter.fromDate) : '…'} → ${filter.toDate ? fmt.dateNum(filter.toDate) : '…'}`, remove: () => setFilter({ ...filter, fromDate: '', toDate: '' }) }] : []),
   ];
 
@@ -53,6 +62,13 @@ export default function LeadsPage() {
         <div className="actions">
           <div className="search" style={{ width: 280 }}><Search size={16} /><input className="input" placeholder="Search name or mobile" aria-label="Search leads" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} /></div>
           <Button variant="secondary" icon={Filter} onClick={() => setShowFilters(true)}>Filters{active > 0 && <Badge>{active}</Badge>}</Button>
+          <Button icon={Plus} onClick={() => {
+            const live = (forms.data || []).filter((f) => f.isLive);
+            if (!live.length) { ui.info('Publish a form that is live today before adding a lead.'); return; }
+            const direct = liveCaptureTarget(forms.data);
+            if (direct) { nav(`/capture/${direct.id}`); return; }
+            setPicker(true);
+          }}>Add lead</Button>
           <Button icon={Download} disabled={!data?.totalCount} onClick={() => setExporting(true)}>Export</Button>
         </div>
       </div>
@@ -72,7 +88,7 @@ export default function LeadsPage() {
           <>
             <div className="table-wrap">
               <table className="table">
-                <thead><tr><th>Lead</th><th>Mobile</th><th>Enquiry</th><th>Form</th><th>Captured by</th><th>Captured</th></tr></thead>
+                <thead><tr><th>Lead</th><th>Mobile</th><th>Follow-up</th><th>Enquiry</th><th>Form</th><th>Captured by</th><th>Captured</th></tr></thead>
                 <tbody style={{ opacity: q.isFetching && !q.isLoading ? 0.6 : 1 }}>
                   {data.items.map((l) => (
                     <tr key={l.id} className="clickable" onClick={() => setLeadId(l.id)}>
@@ -85,6 +101,7 @@ export default function LeadsPage() {
                         </div>
                       </td>
                       <td className="num" style={{ whiteSpace: 'nowrap' }}>{fmt.mobile(l.mobile)}</td>
+                      <td>{l.followUpStage ? <Badge cls={followUpBadge(l.followUpStage)}>{followUpLabel(l.followUpStage)}</Badge> : <span className="muted">—</span>}</td>
                       <td>{l.enquiryAbout ? <Badge>{l.enquiryAbout}</Badge> : <span className="muted">—</span>}</td>
                       <td className="small">{l.formName}</td>
                       <td className="small">{l.salesmanName || <span className="muted">Direct link</span>}</td>
@@ -109,6 +126,17 @@ export default function LeadsPage() {
       {showFilters && <FilterModal options={options.data} initial={filter} onClose={() => setShowFilters(false)} onApply={(f) => { setFilter(f); setPage(1); setShowFilters(false); }} />}
       {exporting && <ExportModal groupId={gid} filter={{ ...filter, search }} total={data?.totalCount || 0} onClose={() => setExporting(false)} />}
       {leadId && <LeadDetailDrawer leadId={leadId} onClose={() => setLeadId(null)} />}
+      {picker && (
+        <FormPicker
+          forms={(forms.data || []).filter((f) => f.isLive)}
+          title="Add lead"
+          subtitle="Live forms in this group"
+          empty="No form is live today."
+          cta="Continue"
+          onClose={() => setPicker(false)}
+          onPick={(f) => nav(`/capture/${f.id}`)}
+        />
+      )}
     </>
   );
 }
@@ -134,6 +162,15 @@ function FilterModal({ options, initial, onApply, onClose }) {
           {options.forms.length > 0 && <Field label="Form"><div className="chips">{options.forms.map((x) => <button key={x.id} className={`chip ${f.formIds.includes(x.id) ? 'on' : ''}`} onClick={() => toggle('formIds', x.id)}>{x.name}</button>)}</div></Field>}
           {options.salesmen.length > 0 && <Field label="Salesman"><div className="chips">{options.salesmen.map((x) => <button key={x.id} className={`chip ${f.memberIds.includes(x.id) ? 'on' : ''}`} onClick={() => toggle('memberIds', x.id)}>{x.name}</button>)}</div></Field>}
           {options.enquiries.length > 0 && <Field label="Enquiry about"><div className="chips">{options.enquiries.map((x) => <button key={x} className={`chip ${f.enquiries.includes(x) ? 'on' : ''}`} onClick={() => toggle('enquiries', x)}>{x}</button>)}</div></Field>}
+          {(options.followUpStages?.length > 0) && (
+            <Field label="Follow-up status">
+              <div className="chips">
+                {options.followUpStages.map((s) => (
+                  <button key={s.stage} type="button" className={`chip ${f.followUpStages.includes(s.stage) ? 'on' : ''}`} onClick={() => toggle('followUpStages', s.stage)}>{s.label}</button>
+                ))}
+              </div>
+            </Field>
+          )}
         </>
       )}
     </Modal>
@@ -145,14 +182,14 @@ function ExportModal({ groupId, filter, total, onClose }) {
   const qc = useQueryClient();
   const [format, setFormat] = useState('Xlsx');
   const [busy, setBusy] = useState(false);
-  const filtered = filter.search || filter.formIds.length || filter.memberIds.length || filter.enquiries.length || filter.fromDate || filter.toDate;
+  const filtered = filter.search || filter.formIds.length || filter.memberIds.length || filter.enquiries.length || filter.followUpStages?.length || filter.fromDate || filter.toDate;
 
   async function run() {
     setBusy(true);
     try {
       const r = await api.exportLeads(groupId, {
         search: filter.search, formIds: filter.formIds, memberIds: filter.memberIds, enquiries: filter.enquiries,
-        fromDate: filter.fromDate || null, toDate: filter.toDate || null,
+        followUpStages: filter.followUpStages || [], fromDate: filter.fromDate || null, toDate: filter.toDate || null,
       }, format);
       await downloadExport(r.data.id, r.data.fileName);
       ui.success(r.message);

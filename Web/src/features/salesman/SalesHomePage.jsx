@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Ban, CheckCircle2, ChevronRight, FileText, Plus, QrCode, UserPlus } from 'lucide-react';
 import { api } from '../../lib/api';
+import { freshOnVisit } from '../../lib/query';
 import { fmt } from '../../lib/format';
 import { useSession } from '../../context/SessionContext';
 import { Avatar, Badge, Button, EmptyState, Modal, QueryView, useUi } from '../../components/ui';
@@ -12,8 +13,8 @@ export default function SalesHomePage() {
   const gid = s.activeGroupId;
   const nav = useNavigate();
   const ui = useUi();
-  const home = useQuery({ queryKey: ['home', gid], queryFn: () => api.home(gid), refetchInterval: 60_000 });
-  const forms = useQuery({ queryKey: ['forms', gid], queryFn: () => api.forms(gid) });
+  const home = useQuery({ queryKey: ['home', gid], queryFn: () => api.home(gid), refetchInterval: 60_000, ...freshOnVisit });
+  const forms = useQuery({ queryKey: ['forms', gid], queryFn: () => api.forms(gid), ...freshOnVisit });
   const [picker, setPicker] = useState(null); // 'lead' | 'qr'
   const first = (s.user?.fullName || '').split(' ')[0];
 
@@ -81,12 +82,18 @@ export default function SalesHomePage() {
   );
 }
 
-export function FormPicker({ forms, title, cta, onPick, onClose }) {
+/** Live primary form, or the only live form. Null means the caller should show a picker. */
+export function liveCaptureTarget(forms) {
+  const live = (forms || []).filter((f) => f.isLive);
+  return live.find((f) => f.isPrimary) || (live.length === 1 ? live[0] : null);
+}
+
+export function FormPicker({ forms, title, cta, onPick, onClose, subtitle = 'Active forms assigned to you', empty = 'No active forms are assigned to you.' }) {
   const [sel, setSel] = useState(forms.find((f) => f.isPrimary)?.id || forms[0]?.id);
   return (
-    <Modal title={title} subtitle="Active forms assigned to you" onClose={onClose}
+    <Modal title={title} subtitle={subtitle} onClose={onClose}
       footer={forms.length ? <Button onClick={() => { onClose(); onPick(forms.find((f) => f.id === sel)); }}>{cta}</Button> : null}>
-      {forms.length === 0 ? <p className="muted">No active forms are assigned to you.</p> : forms.map((f) => (
+      {forms.length === 0 ? <p className="muted">{empty}</p> : forms.map((f) => (
         <label key={f.id} className="choice" style={{ padding: 12, borderColor: sel === f.id ? 'var(--sky)' : undefined, background: sel === f.id ? 'var(--sky-50)' : undefined }}>
           <input type="radio" name="pick" checked={sel === f.id} onChange={() => setSel(f.id)} style={{ accentColor: '#0369A1' }} />
           <span className="grow"><span className="wrap-row" style={{ gap: 6 }}><b>{f.name}</b>{f.isPrimary && <Badge>Primary</Badge>}</span>
