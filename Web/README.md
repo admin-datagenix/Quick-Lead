@@ -18,6 +18,7 @@ Development login: any 10-digit mobile number starting with 6–9, with OTP `123
 
 ### Hosting `dist/`
 This is a single-page app, so every route must serve `index.html`.
+- **Vercel:** set the project **Root Directory** to `web` (this folder). `vercel.json` here rewrites client routes to `index.html` so refresh on `/leads`, `/forms`, etc. does not 404.
 - **IIS:** add a URL Rewrite rule that sends anything that isn't a file to `/index.html`.
 - **Nginx:** `try_files $uri /index.html;`
 
